@@ -1,0 +1,79 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure and build (x86 Release)
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vsPath) {
+            throw "Visual Studio with x86 C++ build tools was not found."
+          }
+          $vcvars = Join-Path $vsPath "VC\Auxiliary\Build\vcvars32.bat"
+          cmd /c "`"$vcvars`" && cmake -S . -B out\build\x86-Release -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build out\build\x86-Release"
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+      - name: Package release zip
+        shell: pwsh
+        run: |
+          $stageDir = "dist\scripts"
+          New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+          Copy-Item -Force "out\build\x86-Release\NFSUMostWantedNitrousSystem.dll" "$stageDir\NFSUMostWantedNitrousSystem.asi"
+
+          $iniContent = @'
+          ; NFSU Most Wanted Nitrous System Configuration
+          ; ================================================
+
+          [Settings]
+
+          Enabled       = 1    ; Enables or disables the Most Wanted nitrous refill system. (0 = Off, 1 = On)
+          FastRefill    = 0    ; Speeds up nitrous refill and shortens cooldown after use.  (0 = Off, 1 = On)
+          '@
+          [System.IO.File]::WriteAllText((Join-Path (Resolve-Path $stageDir) "NFSUMostWantedNitrousSystem.ini"), $iniContent + "`r`n", [System.Text.UTF8Encoding]::new($false))
+
+          Compress-Archive -Path $stageDir -DestinationPath "NFSUMostWantedNitrousSystem.zip" -Force
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NFSUMostWantedNitrousSystem
+          path: NFSUMostWantedNitrousSystem.zip
+
+      - name: Create or update GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $notes = @'
+          ## Installation
+
+          1. Download and extract `NFSUMostWantedNitrousSystem.zip`
+          2. Copy and paste the `scripts` folder into your `Need for Speed Underground` folder.
+          '@
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag "NFSUMostWantedNitrousSystem.zip" --clobber
+            gh release edit $tag --title $tag --notes $notes
+          } else {
+            gh release create $tag "NFSUMostWantedNitrousSystem.zip" --title $tag --notes $notes
+          }

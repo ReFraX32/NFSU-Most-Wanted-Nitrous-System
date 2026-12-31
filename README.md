@@ -12,12 +12,17 @@ The refill rate is not constant. It depends on your speed:
 - The refill starts only after a cooldown that begins when you use the nitrous.
 - The refill does not advance while the game is paused.
 
-## Options (ini file)
+## Options
 
-A `NFSUMostWantedNitrousSystem.ini` file is created next to the mod with these settings:
+You can change the mod's settings directly in-game under **Options -> Car Options** (available from both the main menu and the pause menu mid-race). Changes take effect immediately and are saved automatically to `NFSUMostWantedNitrousSystem.ini` next to the mod.
 
-- `FastRefill` - makes the refill faster: it starts working at lower speeds, stops scaling at higher speeds, and the cooldown after using the nitrous is shorter. (0 = Off, 1 = On)
+The settings are:
+
+- `Enabled` (`MW Nitrous`) - enables or disables the Most Wanted nitrous refill system. (0 = Off, 1 = On)
+- `FastRefill` (`Fast Refill`) - makes the refill faster: it starts working at lower speeds, stops scaling at higher speeds, and the cooldown after using the nitrous is shorter. (0 = Off, 1 = On)
+
+You can also edit `NFSUMostWantedNitrousSystem.ini` manually before launching the game.
 
 ## How it works technically
 
-The mod reads the game's own nitrous values (current amount, capacity, and boost state) directly from the car structures inside Speed.exe, found by reverse engineering the game, so it does not depend on memory pointer chains that can break. Speed is read from the same value the speedometer displays, in the same units (mph or km/h) you have set in the game options.
+The mod reads the game's own nitrous values (current amount, capacity, and boost state) directly from the car structures inside Speed.exe, found by reverse engineering the game, so it does not depend on memory pointer chains that can break. Speed is read from the same value the speedometer displays, in the same units (mph or km/h) you have set in the game options. It also hooks the main menu and pause menu Car Options builders to add native toggle rows that sync with the INI file.
